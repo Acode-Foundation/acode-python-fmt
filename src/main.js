@@ -46,18 +46,21 @@ class RuffFormatter {
 
   async format() {
     try {
-      const { editor, activeFile } = editorManager;
+      const { editor, activeFile, isCodeMirror } = editorManager;
       if (!activeFile || !editor) return;
 
-      const { session } = editor;
-      const code = editor.getValue();
+      const session = editor.session;
+      const useCodeMirror = isCodeMirror === true;
+      const code = useCodeMirror
+        ? this.getCodeMirrorValue(editor)
+        : editor.getValue();
 
       loader.showTitleLoader();
 
       try {
         // First check for syntax errors
         const diagnostics = this.workspace?.check(code);
-        if (diagnostics && diagnostics.length > 0) {
+        if (!useCodeMirror && diagnostics && diagnostics.length > 0) {
           // Clear existing markers
           session.clearAnnotations();
 
@@ -72,7 +75,7 @@ class RuffFormatter {
         }
 
         const res = this.workspace.format(code);
-        this.setValueToEditor(session, res);
+        this.setValueToEditor({ session, editor, formattedCode: res, useCodeMirror });
       } catch (error) {
         acode.alert("Ruff Plugin", `Format failed: ${error.message}`);
       }
@@ -95,7 +98,32 @@ class RuffFormatter {
     });
   }
 
-  setValueToEditor(session, formattedCode) {
+  getCodeMirrorValue(editor) {
+    if (editor?.state?.doc) {
+      return editor.state.doc.toString();
+    }
+    return editor.getValue();
+  }
+
+  setValueToEditor({ session, editor, formattedCode, useCodeMirror }) {
+    if (useCodeMirror) {
+      if (editor?.dispatch && editor?.state?.doc) {
+        editor.dispatch({
+          changes: {
+            from: 0,
+            to: editor.state.doc.length,
+            insert: formattedCode,
+          },
+        });
+        return;
+      }
+
+      if (session?.setValue) {
+        session.setValue(formattedCode);
+      }
+      return;
+    }
+
     const { $undoStack, $redoStack, $rev, $mark } = Object.assign(
       {},
       session.getUndoManager(),
