@@ -13,7 +13,7 @@
     "html-tag-js": "^1.1.41"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0",
+    "esbuild": "^0.28.1",
     "jszip": "^3.10.1"
   },
   "scripts": {
